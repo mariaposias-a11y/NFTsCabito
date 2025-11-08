@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>NFT Mascota – Simulador UTADEO</title>
+<style>
+body{font-family:system-ui;background:#f8fafc;color:#0f172a;margin:0;padding:20px;}
+h1{color:#00558F;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:20px;}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;box-shadow:0 2px 6px rgba(0,0,0,0.08);}
+img{width:100%;border-radius:10px;}
+input,textarea,button{width:100%;margin-top:8px;padding:8px;border-radius:6px;border:1px solid #ccc;}
+button{background:#00558F;color:#fff;border:none;cursor:pointer;}
+.muted{color:#7D94A0;font-size:12px;}
+.qr{margin-top:6px;text-align:center;}
+</style>
+</head>
+<body>
+<h1>🐾 NFT Coleccionable – Mascota UTADEO</h1>
+<p>Simulación educativa local. Crea NFTs con frases o logros de estudiantes usando la imagen institucional de la mascota.</p>
+
+<div>
+  <label>Estudiante</label>
+  <input id="nombre" placeholder="Ej. Ana Gómez">
+  <label>Frase o logro</label>
+  <textarea id="frase" rows="2" placeholder="Ej. 'Líder del proyecto de sostenibilidad 2025'"></textarea>
+  <button onclick="mintear()">🎨 Generar NFT</button>
+</div>
+
+<div class="grid" id="galeria"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script>
+// ---- Configuración ----
+const IMG_URL = "https://www.utadeo.edu.co/sites/tadeo/files/collections/node/gallery/field_image/ganadoras_visteacabito9r8a1493_cv3.jpg";
+const KEY = "nft_utadeo_mascota_v2";
+let coleccion = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+// ---- Utilidades ----
+function save(){ localStorage.setItem(KEY, JSON.stringify(coleccion)); }
+
+async function sha256Hex(str){
+  const data = new TextEncoder().encode(str);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+// ---- Minteo local ----
+async function mintear(){
+  const nombre = document.getElementById("nombre").value.trim();
+  const frase = document.getElementById("frase").value.trim();
+  if(!nombre || !frase){ alert("Completa ambos campos."); return; }
+
+  const id = "NFT" + Math.random().toString(36).slice(2,8).toUpperCase();
+  const ts = new Date().toISOString();
+  const meta = {id, estudiante:nombre, frase, imagen:IMG_URL, fecha:ts};
+  meta.hash = await sha256Hex(JSON.stringify(meta));
+
+  coleccion.push(meta);
+  save();
+  render();
+}
+
+// ---- Renderizado ----
+function render(){
+  const galeria = document.getElementById("galeria");
+  if(!coleccion.length){ 
+    galeria.innerHTML = "<p class='muted'>Aún no hay NFTs creados.</p>"; 
+    return; 
+  }
+  galeria.innerHTML = coleccion.map(nft=>{
+    const qr = new QRious({value: JSON.stringify({id:nft.id,hash:nft.hash}),size:80});
+    return `
+      <div class="card">
+        <img src="${nft.imagen}" alt="Mascota UTADEO">
+        <h3>${nft.estudiante}</h3>
+        <p>"${nft.frase}"</p>
+        <p class="muted">ID: ${nft.id}<br>Hash: ${nft.hash.slice(0,12)}...</p>
+        <div class="qr"><img src="${qr.toDataURL()}" alt="QR"></div>
+      </div>`;
+  }).join("");
+}
+
+render();
+</script>
+</body>
+</html>
